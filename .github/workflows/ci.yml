@@ -1,0 +1,35 @@
+name: Dogfood CI Gate Action
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test-action:
+    name: Dogfood Action (${{ matrix.os }} · ${{ matrix.pack }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+        pack: [polymarket_news_shock, whipsaw_funding_squeeze]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Fera Terra Orderbook CI Gate Action
+        id: ft
+        uses: ./
+        with:
+          pack: ${{ matrix.pack }}
+          cancel-latency-ms: "140"
+
+      - name: Verify Action Outputs
+        shell: bash
+        run: |
+          echo "Real FIFO PnL: ${{ steps.ft.outputs.real-fifo-pnl-usd }}"
+          echo "Naive Paper PnL: ${{ steps.ft.outputs.naive-paper-pnl-usd }}"
+          echo "Illusion Gap: ${{ steps.ft.outputs.illusion-gap-usd }}"
+          test -n "${{ steps.ft.outputs.real-fifo-pnl-usd }}"

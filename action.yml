@@ -1,0 +1,85 @@
+name: "Fera Terra Orderbook Backtest & CI Gate"
+author: "Fera Terra"
+description: "C++23 L3 Price-Time FIFO orderbook backtest & cancel-latency regression gate for Polymarket and Hyperliquid bots."
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  pack:
+    description: "Microstructure stress pack (polymarket_news_shock, flash_crash_5sigma, whipsaw_funding_squeeze, liquidity_vacuum_cascade)"
+    required: false
+    default: "polymarket_news_shock"
+  cancel-latency-ms:
+    description: "Simulated cancel round-trip latency in milliseconds (0-250)"
+    required: false
+    default: "140"
+  half-spread-ticks:
+    description: "Reference maker half-spread in ticks (1-6) when running built-in preview benchmark"
+    required: false
+    default: "1"
+  bot:
+    description: "Optional Python bot script path for feraterra ci-gate / benchmark"
+    required: false
+    default: ""
+  bot-cmd:
+    description: "Optional external Rust/Go/TS bot command for feraterra ci-gate"
+    required: false
+    default: ""
+  min-fifo-pnl:
+    description: "Minimum acceptable C++23 L3 FIFO Net PnL (USD) when enforcing Pro/Team ci-gate"
+    required: false
+    default: "-500.0"
+  max-cancel-snipes:
+    description: "Maximum allowed cancel-window adverse selection snipes when enforcing Pro/Team ci-gate"
+    required: false
+    default: "10"
+  license-key:
+    description: "Optional FERATERRA_LICENSE_KEY (Pro/Team unlocks strict PR failure gates; omit for free L3 scorecard preview)"
+    required: false
+    default: ""
+  python-version:
+    description: "Python version used to install the prebuilt feraterra C++23 wheel"
+    required: false
+    default: "3.12"
+
+outputs:
+  real-fifo-pnl-usd:
+    description: "Real C++23 L3 FIFO Net PnL in USD"
+    value: ${{ steps.run-gate.outputs.real_pnl }}
+  naive-paper-pnl-usd:
+    description: "Naive Paper Tracker Net PnL in USD"
+    value: ${{ steps.run-gate.outputs.naive_pnl }}
+  illusion-gap-usd:
+    description: "Backtest Illusion Gap (Naive minus Real FIFO PnL in USD)"
+    value: ${{ steps.run-gate.outputs.illusion_gap }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install Fera Terra Prebuilt C++23 Wheel
+      shell: bash
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install "feraterra>=1.0.1"
+        feraterra doctor
+
+    - name: Execute C++23 L3 FIFO Stress Pack & Render Step Summary
+      id: run-gate
+      shell: bash
+      env:
+        FT_PACK: ${{ inputs.pack }}
+        FT_CANCEL_MS: ${{ inputs.cancel-latency-ms }}
+        FT_SPREAD_TICKS: ${{ inputs.half-spread-ticks }}
+        FT_BOT: ${{ inputs.bot }}
+        FT_BOT_CMD: ${{ inputs.bot-cmd }}
+        FT_MIN_PNL: ${{ inputs.min-fifo-pnl }}
+        FT_MAX_SNIPES: ${{ inputs.max-cancel-snipes }}
+        FERATERRA_LICENSE_KEY: ${{ inputs.license-key }}
+        FERATERRA_BILLING_URL: "https://feraterra.app"
+      run: python "${{ github.action_path }}/scripts/run_gate.py"
