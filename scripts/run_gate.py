@@ -2,16 +2,54 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
-import sys
-from pathlib import Path
+from typing import Any
 
-from arenatwin.billing_server import _DemoPlaygroundBot
 from arenatwin.crash_packs import generate_crash_pack
 from arenatwin.markout_analyzer import MarkoutAnalyzer
 from arenatwin.proxy_gateway import SimulationSession
 from arenatwin.shadow_clob import ArenaShadowClob
+
+
+class _ReferenceMakerBot:
+    """Parametric two-sided market maker for L3 FIFO Illusion-Gap scorecard previews."""
+
+    def __init__(self, half_spread_ticks: int = 1) -> None:
+        self.half_spread_ticks = max(1, min(10, int(half_spread_ticks)))
+        self._seeded_claim = False
+
+    def on_tick(
+        self,
+        sess: Any,
+        spec: Any,
+        best_bid_usd: float,
+        best_ask_usd: float,
+    ) -> None:
+        if spec.kind == "claim" and not self._seeded_claim:
+            with contextlib.suppress(Exception):
+                sess.split_claim_position(spec.symbol, 2500.0)
+            self._seeded_claim = True
+        sess.cancel_all(spec.symbol)
+        if best_bid_usd <= 0.0 or best_ask_usd <= 0.0:
+            return
+        extra = (self.half_spread_ticks - 1) * spec.tick_size
+        bid_px = max(spec.tick_size, round(best_bid_usd - extra, 6))
+        ask_px = round(best_ask_usd + extra, 6)
+        if spec.kind == "claim":
+            cap_px = (spec.claim_cap_ticks - 1) * spec.tick_size
+            bid_px = min(cap_px - spec.tick_size, bid_px)
+            ask_px = min(cap_px, max(bid_px + spec.tick_size, ask_px))
+            sz = 180.0
+        elif "BTC" in spec.symbol:
+            sz = 0.20
+        elif "ETH" in spec.symbol:
+            sz = 2.0
+        else:
+            sz = 15.0
+        sess.submit_order(symbol=spec.symbol, side="bid", price_usd=bid_px, size=sz, post_only=True)
+        sess.submit_order(symbol=spec.symbol, side="ask", price_usd=ask_px, size=sz, post_only=True)
 
 
 def write_output(key: str, val: str) -> None:
@@ -30,7 +68,7 @@ def append_summary(md: str) -> None:
 
 def run_builtin_scorecard(pack: str, cancel_ms: float, half_ticks: int) -> tuple[float, float, float, int, int, float, str]:
     pack_spec, steps = generate_crash_pack(name=pack, seed=42, steps=60)
-    bot = _DemoPlaygroundBot(half_spread_ticks=half_ticks)
+    bot = _ReferenceMakerBot(half_spread_ticks=half_ticks)
     with ArenaShadowClob() as clob:
         spec = clob.register_market(
             symbol=pack_spec.symbol,
@@ -63,7 +101,7 @@ def run_builtin_scorecard(pack: str, cancel_ms: float, half_ticks: int) -> tuple
                 funding_delta_phi=int(getattr(st, "funding_delta_phi", 0)),
             )
             sess.harvest_engine_fills()
-            bot.on_tick(sess, spec, sample.best_bid_usd, sample.best_ask_usd, sample.mid_usd, st.step_idx)
+            bot.on_tick(sess, spec, sample.best_bid_usd, sample.best_ask_usd)
             sess.advance_virtual_clock_to(st.offset_ms + 22.0)
             for sw in st.sweeps:
                 norm_side = "bid" if sw.side.lower() in ("buy", "bid") else "ask"
