@@ -159,7 +159,7 @@ def main() -> int:
     write_output("naive_pnl", f"{naive_pnl:.2f}")
     write_output("illusion_gap", f"{gap:.2f}")
 
-    deep_link = f"https://feraterra.app/?scenario={pack}&cancel={int(round(cancel_ms))}&spread={half_ticks}#playground"
+    deep_link = f"https://feraterra.app/tearsheet?scenario={pack}&cancel_ms={int(round(cancel_ms))}&order_ms=20&spread={half_ticks}"
     mode_badge = "Strict CI Gate (`Pro/Team`)" if lic_key else "Free C++23 L3 Preview Scorecard"
     md = f"""### Fera Terra C++23 L3 FIFO Execution Scorecard ({mode_badge})
 
@@ -173,7 +173,7 @@ def main() -> int:
 | **In-Flight Cancel Snipes / Queue-Blocked Non-Fills** | `{snipes}` snipes · `{qblocks}` queue-blocked |
 | **+1s Post-Fill Mean Markout** | `{m1s:+.1f} bps` |
 
-[Inspect Interactive Curve on feraterra.app]({deep_link}) · [Unlock Strict PR Failure Gates (`feraterra ci-gate`)](https://feraterra.app/#pricing)
+[Open Shareable L3 Tearsheet on feraterra.app]({deep_link}) · [Unlock Strict PR Failure Gates (`feraterra ci-gate`)](https://feraterra.app/#pricing)
 """
     append_summary(md)
     print(md)
