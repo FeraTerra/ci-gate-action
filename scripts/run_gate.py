@@ -144,6 +144,12 @@ def run_builtin_scorecard(pack: str, cancel_ms: float, half_ticks: int) -> tuple
     )
 
 
+def _fmt_usd(val: float) -> str:
+    if abs(val) < 0.005:
+        return "+$0.00"
+    return f"-${abs(val):,.2f}" if val < 0.0 else f"+${val:,.2f}"
+
+
 def main() -> int:
     pack = os.environ.get("FT_PACK", "polymarket_news_shock").strip() or "polymarket_news_shock"
     cancel_ms = float(os.environ.get("FT_CANCEL_MS", "140") or "140")
@@ -167,9 +173,9 @@ def main() -> int:
 | :--- | :--- |
 | **Stress Pack / Symbol** | `{pack}` (`{symbol}`) |
 | **Cancel Round-Trip Latency** | `{cancel_ms:.0f} ms` (Half-Spread `{half_ticks}` tick) |
-| **Naive Paper PnL (`0ms` / `Touch=Fill`)** | **`${naive_pnl:+.2f}`** |
-| **Real C++23 L3 FIFO Net PnL** | **`${real_pnl:+.2f}`** |
-| **Backtest Illusion Gap** | **`${gap:+.2f}`** |
+| **Naive Paper PnL (`0ms` / `Touch=Fill`)** | **`{_fmt_usd(naive_pnl)}`** |
+| **Real C++23 L3 FIFO Net PnL** | **`{_fmt_usd(real_pnl)}`** |
+| **Backtest Illusion Gap** | **`{_fmt_usd(gap)}`** |
 | **In-Flight Cancel Snipes / Queue-Blocked Non-Fills** | `{snipes}` snipes · `{qblocks}` queue-blocked |
 | **+1s Post-Fill Mean Markout** | `{m1s:+.1f} bps` |
 
@@ -178,7 +184,7 @@ def main() -> int:
     append_summary(md)
     print(md)
 
-    if lic_key and (bot_py or bot_cmd):
+    if lic_key:
         cmd = [
             "feraterra",
             "ci-gate",
@@ -193,7 +199,7 @@ def main() -> int:
         ]
         if bot_cmd:
             cmd.extend(["--bot-cmd", bot_cmd])
-        else:
+        elif bot_py:
             cmd.extend(["--bot", bot_py])
         return subprocess.call(cmd)
     return 0
